@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="bs">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="styles.css" />
+
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Zlatna Kap — Satovi i nakit</title>
+    <meta
+      name="description"
+      content="Zlatna Kap Tuzla — satovi i nakit. Ovlaštena prodaja, servis u radnji i dostava širom BiH. Brendovi: Fossil, Daniel Klein, Seiko, Casio, Lorus."
+    />
+    <meta name="theme-color" content="#0F1821" />
+    <meta name="color-scheme" content="dark" />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="/logoo.png" />
+    <link rel="apple-touch-icon" href="/logoo.png" />
+    <link rel="icon" sizes="192x192" href="/logoo.png" />
+
+    <!-- spriječi keširanje stranice u browseru -->
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Great+Vibes&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+    <meta property="og:title" content="Zlatna Kap — Satovi i nakit" />
+    <meta
+      property="og:description"
+      content="Ovlaštena prodaja, servis u radnji i dostava širom BiH."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tvoja-domena.ba/" />
+    <meta
+      property="og:image"
+      content="https://tvoja-domena.ba/share/og-cover.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Zlatna Kap — Satovi i nakit" />
+    <meta
+      name="twitter:description"
+      content="Ovlaštena prodaja, servis u radnji i dostava širom BiH."
+    />
+    <meta
+      name="twitter:image"
+      content="https://tvoja-domena.ba/share/og-cover.png"
+    />
+  </head>
+  <body>
+    <a
+      href="#katalog"
+      style="
+        position: absolute;
+        left: -9999px;
+        top: auto;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      "
+      >Preskoči na sadržaj</a
+    >
+
+    <!-- NAV -->
+    <header class="nav-hero" role="navigation" aria-label="Glavna navigacija">
+      <div class="nav-wrap">
+        <a class="brand-logo" href="#home" aria-label="Zlatna Kap">
+          <img
+            class="logo-img"
+            src="logoo.png"
+            alt="Zlatna Kap"
+            decoding="async"
+            referrerpolicy="no-referrer"
+          />
+        </a>
+
+        <div class="spacer"></div>
+
+        <!-- Mobilni toggle -->
+        <button
+          id="menuToggle"
+          type="button"
+          class="menu-btn"
+          aria-label="Otvori meni"
+          aria-expanded="false"
+          aria-controls="navLinks"
+        >
+          <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
+
+        <!-- Linkovi: desktop = inline, mob = top-sheet -->
+        <nav class="nav-links" id="navLinks" role="menu" aria-label="Izbornik">
+          <a role="menuitem" href="#usluge">USLUGE</a>
+          <a role="menuitem" href="#katalog">KOLEKCIJE</a>
+          <a role="menuitem" href="#faq">NAJČEŠĆA PITANJA</a>
+          <a role="menuitem" href="#linkovi">KONTAKT</a>
+        </nav>
+      </div>
+    </header>
+    <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+
+
+    <!-- HERO (muški diver/chrono) -->
+    <section id="home" class="hero-strong">
+      <div class="hero-strong-inner">
+        <div class="hero-copy">
+          <h1 class="hero-title">
+            Vrijeme kao <span class="accent">izraz</span> stila.
+          </h1>
+          <p class="hero-sub">Online shop - Zlatna Kap Tuzla</p>
+          <div class="hero-cta">
+            <a class="btn primary" href="#katalog"
+              ><i class="bi bi-eye"></i> Pogledaj katalog</a
+            >
+          </div>
+        </div>
+
+        <!-- Sat u responsive kontejneru -->
+        <div class="dial-stage" aria-hidden="true">
+          <svg
+            viewBox="0 0 560 560"
+            width="560"
+            height="560"
+            role="img"
+            aria-label="Animirani ručni sat"
+          >
+            <g opacity="0.96">
+              <!-- širina 168, centrirano (x = 280 - 168/2 = 196); prilagodi ako koristiš drugu širinu -->
+              <rect
+                x="196"
+                y="0"
+                width="168"
+                height="150"
+                rx="18"
+                fill="#EDE5DC"
+                stroke="#CBB8A6"
+                stroke-width="3"
+              />
+              <rect
+                x="196"
+                y="410"
+                width="168"
+                height="150"
+                rx="18"
+                fill="#EDE5DC"
+                stroke="#CBB8A6"
+                stroke-width="3"
+              />
+
+              <g
+                stroke="#D8CABC"
+                stroke-width="2"
+                stroke-linecap="round"
+                opacity="0.9"
+              >
+                <line x1="212" y1="16" x2="212" y2="124" />
+                <line x1="348" y1="16" x2="348" y2="124" />
+                <line x1="212" y1="436" x2="212" y2="544" />
+                <line x1="348" y1="436" x2="348" y2="544" />
+              </g>
+            </g>
+
+            <g fill="#E6D8CC" stroke="#B89F8B" stroke-width="3" opacity="0.98">
+              <path d="M188,122 L372,122 L352,178 Q280,188 208,178 Z" />
+              <path d="M188,438 L372,438 L352,382 Q280,372 208,382 Z" />
+            </g>
+
+            <!-- KRUNICA -->
+            <g>
+              <circle
+                cx="510"
+                cy="280"
+                r="16"
+                fill="#E6D8CC"
+                stroke="#B89F8B"
+                stroke-width="4"
+              />
+              <circle cx="510" cy="280" r="8" fill="#D6C7B7" />
+            </g>
+
+           
+            <circle cx="280" cy="290" r="232" fill="rgba(0,0,0,.22)" />
+
+            <!-- brojčanik -->
+            <defs>
+              <radialGradient id="dialGrad" cx="50%" cy="45%" r="72%">
+                <stop offset="0%" stop-color="#0C121B" />
+                <stop offset="65%" stop-color="#0C121B" />
+                <stop offset="100%" stop-color="#070B12" />
+              </radialGradient>
+
+              <linearGradient id="brandGold" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#EAD596" />
+                <stop offset="100%" stop-color="#D6B35A" />
+              </linearGradient>
+            </defs>
+
+            <!--  KUĆIŠTE  -->
+            <circle
+              cx="280"
+              cy="280"
+              r="238"
+              fill="#EFE8DF"
+              stroke="#CBB8A6"
+              stroke-width="10"
+            />
+            <circle
+              cx="280"
+              cy="280"
+              r="228"
+              fill="#F7F2EC"
+              stroke="#D6C6B8"
+              stroke-width="4"
+            />
+            <!-- brojacnik -->
+            <circle
+              cx="280"
+              cy="280"
+              r="200"
+              fill="url(#dialGrad)"
+              stroke="#B59F8D"
+              stroke-width="2"
+            />
+
+            <!-- LOGO slika na 12h -->
+            <defs>
+              <filter id="logoSoft">
+                <feDropShadow
+                  dx="0"
+                  dy="0.8"
+                  stdDeviation="0.8"
+                  flood-color="rgba(0,0,0,.55)"
+                />
+              </filter>
+            </defs>
+
+            <g id="dial-logo" transform="translate(280 222)">
+              <image
+                href="logoo.png"
+                xlink:href="logoo.png"
+                x="-120"
+                y="-90"
+                width="230"
+                height="145"
+                preserveAspectRatio="xMidYMid meet"
+                filter="url(#logoSoft)"
+              />
+            </g>
+
+            <!-- markeri  -->
+            <g id="ticks" transform="translate(280 280)"></g>
+
+            <!-- 12/3/6/9 deblji markeri -->
+            <g transform="translate(280 280)" fill="#e4c76a">
+              <rect x="-4" y="-190" width="8" height="26" rx="2" />
+              <rect x="-4" y="164" width="8" height="26" rx="2" />
+              <rect x="-190" y="-4" width="26" height="8" rx="2" />
+              <rect x="164" y="-4" width="26" height="8" rx="2" />
+            </g>
+
+            <!-- prozorčić datuma (3h) -->
+            <g transform="translate(280 280)">
+              <rect
+                x="95"
+                y="-22"
+                width="56"
+                height="44"
+                fill="#f6f2e8"
+                stroke="#b79b4a"
+                stroke-width="2"
+                rx="6"
+              />
+              <text
+                id="date-text"
+                x="123"
+                y="8"
+                text-anchor="middle"
+                font-family="Inter, system-ui"
+                font-size="24"
+                font-weight="800"
+                fill="#111a2a"
+              >
+                24
+              </text>
+            </g>
+
+            <!-- dan u sedmici -->
+            <text
+              id="day-text"
+              x="280"
+              y="335"
+              text-anchor="middle"
+              font-family="Inter, system-ui"
+              font-size="16"
+              fill="#c9b270"
+            >
+              WED
+            </text>
+
+            <!-- osovina i kazaljke -->
+            <circle
+              cx="280"
+              cy="280"
+              r="6"
+              fill="#e4c76a"
+              stroke="#111"
+              stroke-width="2"
+            />
+            <g id="hand-hour" transform="translate(280 280)">
+              <path
+                d="M -5 12 L 5 12 L 3 -110 L 0 -130 L -3 -110 Z"
+                fill="#e4c76a"
+                stroke="#111"
+                stroke-width="1"
+              />
+            </g>
+            <g id="hand-min" transform="translate(280 280)">
+              <path
+                d="M -4 14 L 4 14 L 2 -160 L 0 -188 L -2 -160 Z"
+                fill="#d8bd65"
+                stroke="#111"
+                stroke-width="1"
+              />
+            </g>
+            <!-- SEKUNDARA — zlatna -->
+            <g id="hand-sec" transform="translate(280 280)">
+              <rect x="-1.3" y="-200" width="2.6" height="210" fill="#D6B35A" />
+              <circle cx="0" cy="0" r="4" fill="#D6B35A" />
+            </g>
+
+            <!-- oznake četvrtina  -->
+            <g
+              transform="translate(280 280)"
+              stroke="#B9A999"
+              stroke-width="3"
+              stroke-linecap="round"
+            >
+              <line x1="0" y1="-220" x2="0" y2="-234" />
+              <line x1="220" y1="0" x2="234" y2="0" />
+              <line x1="0" y1="220" x2="0" y2="234" />
+              <line x1="-220" y1="0" x2="-234" y2="0" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="divider" aria-hidden="true">
+        <svg viewBox="0 0 1440 120" preserveAspectRatio="none">
+          <path
+            d="M0,40 C240,110 480,10 720,40 C960,70 1200,140 1440,110 L1440,120 L0,120 Z"
+          />
+        </svg>
+      </div>
+    </section>
+
+    <!-- Prednosti -->
+    <section class="value-props section" aria-label="Prednosti">
+      <div class="vp reveal">
+        <i class="bi bi-shield-check"></i>
+        <h4>Originalni brendovi</h4>
+        <p>Ovlaštena prodaja i garancija.</p>
+      </div>
+      <div class="vp reveal">
+        <i class="bi bi-truck"></i>
+        <h4>Dostava širom BiH</h4>
+        <p>Brzo i sigurno preuzimanje.</p>
+      </div>
+      <div class="vp reveal">
+        <i class="bi bi-gem"></i>
+        <h4>Satovi i nakit</h4>
+        <p>Prodaja nakita u našoj radnji.</p>
+      </div>
+    </section>
+
+    <!-- Brendovi -->
+    <section class="brand-strip" aria-label="Brendovi">
+      <div class="brands-head"><h3>Brendovi:</h3></div>
+      <div class="logos">
+        <div class="logo" aria-label="Fossil">
+          <img
+            src="https://img.favpng.com/3/21/19/richardson-fossil-group-logo-jewellery-clothing-png-favpng-8YjRaHjehWQWn6L24uq3YLaQW.jpg"
+            alt="Fossil"
+          />
+        </div>
+        <div class="logo" aria-label="Daniel Klein">
+          <img
+            src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSZmZu1sGG1XxaDQz_pMx6fIedtUdd9Mf6fOw&s"
+            alt="Daniel Klein"
+          />
+        </div>
+        <div class="logo" aria-label="Seiko">
+          <img
+            src="https://logos-world.net/wp-content/uploads/2024/10/Seiko-Logo.jpg"
+            alt="Seiko"
+          />
+        </div>
+        <div class="logo" aria-label="Lorus">
+          <img
+            src="https://cdn.worldvectorlogo.com/logos/lorus.svg"
+            alt="Lorus"
+          />
+        </div>
+        <div class="logo" aria-label="Casio">
+          <img
+            src="https://cdn.worldvectorlogo.com/logos/casio.svg"
+            alt="Casio"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- USLUGE -->
+    <section
+      id="usluge"
+      class="services section"
+      aria-label="Usluge koje nudimo"
+    >
+      <div class="services-head">
+        <h2>Usluge</h2>
+        <p>Brza i profesionalna usluga u našoj radnji.</p>
+      </div>
+
+      <ul class="service-list" role="list">
+        <li class="service-item">
+          <i class="bi bi-battery-charging"></i>
+          <div>
+            <h3>Zamjena baterija</h3>
+            <p>Satovi, alarmi i auto-ključevi</p>
+          </div>
+        </li>
+        <li class="service-item">
+          <i class="bi bi-shield-check"></i>
+          <div>
+            <h3>Zamjena stakla</h3>
+            <p>Precizno i uredno, kao novo</p>
+          </div>
+        </li>
+        <li class="service-item">
+          <i class="bi bi-watch"></i>
+          <div>
+            <h3>Zamjena remena</h3>
+            <p>Metal / koža — skraćivanje i prilagođavanje</p>
+          </div>
+        </li>
+        <li class="service-item">
+          <i class="bi bi-gear-wide-connected"></i>
+          <div>
+            <h3>Servis mehaničkih satova</h3>
+            <p>Popravljanje i podešavanje</p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Kućni satovi START -->
+    <section id="kucni-satovi" class="home-clocks">
+      <div class="hc-head">
+        <h2>Kućni satovi</h2>
+        <div class="hc-controls" aria-label="Navigacija kroz kućne satove">
+          <button class="hc-btn hc-prev" type="button" aria-label="Prethodno">
+            ‹
+          </button>
+          <button class="hc-btn hc-next" type="button" aria-label="Sljedeće">
+            ›
+          </button>
+        </div>
+      </div>
+
+      <div class="hc-track" tabindex="0"></div>
+    </section>
+
+    <!-- KATALOG -->
+    <section id="katalog" class="section" aria-label="Katalog">
+      <h2 style="margin: 0 0 10px">Svi satovi</h2>
+      <div class="toolbar reveal" role="region" aria-label="Alatna traka">
+        <button
+          id="toggleFilters"
+          class="btn-ghost"
+          aria-expanded="false"
+          aria-controls="filtersPanel"
+        >
+          <i class="bi bi-sliders"></i> Filteri
+        </button>
+        <button
+          id="priceSortBtn"
+          type="button"
+          class="btn-ghost"
+          data-dir="asc"
+          title="Sortiraj po cijeni"
+        >
+          <i class="bi bi-arrow-down-up"></i> Cijena ↑
+        </button>
+        <div class="sp"><span id="count">0</span> rezultat(a)</div>
+      </div>
+
+      <div
+        id="filtersPanel"
+        class="filters reveal"
+        role="region"
+        aria-label="Filteri"
+        hidden
+      >
+        <div class="filter-row">
+          <div class="filter-cell">
+            <label class="smallcap" for="genderSelect">Spol</label>
+            <select id="genderSelect" class="select">
+              <option value="">Svi</option>
+              <option>Muški</option>
+              <option>Ženski</option>
+              <option>Unisex</option>
+            </select>
+          </div>
+          <div class="filter-cell">
+            <label class="smallcap" for="brandSelect">Brend</label>
+            <select id="brandSelect" class="select"></select>
+          </div>
+          <div class="filter-cell small">
+            <label class="smallcap" for="perPage">Po stranici</label>
+            <select id="perPage" class="select">
+              <option value="12" selected>12</option>
+              <option value="24">24</option>
+              <option value="48">48</option>
+            </select>
+          </div>
+          <div class="filter-cell grow">
+            <label class="smallcap" for="q">Pretraga</label>
+            <input
+              id="q"
+              class="input"
+              type="search"
+              placeholder="Pretraži model, brend, opis…"
+            />
+          </div>
+          <div class="filter-cell full" aria-label="Cjenovni raspon">
+            <label class="smallcap">Cijena (KM)</label>
+            <div class="range-row">
+              <input
+                id="minRange"
+                type="range"
+                min="0"
+                max="0"
+                value="0"
+                step="10"
+                aria-label="Minimalna cijena"
+              />
+              <input
+                id="maxRange"
+                type="range"
+                min="0"
+                max="0"
+                value="0"
+                step="10"
+                aria-label="Maksimalna cijena"
+              />
+            </div>
+            <div class="price-wrap">
+              <div class="price-val">od <span id="minVal">0</span></div>
+              <div class="price-val">do <span id="maxVal">0</span></div>
+              <button
+                id="clearFilters"
+                type="button"
+                class="btn-ghost"
+                style="margin-left: auto"
+              >
+                <i class="bi bi-eraser"></i> Očisti filtere
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="grid" class="grid" role="list"></div>
+      <div id="pager"></div>
+      <script id="schema" type="application/ld+json"></script>
+    </section>
+
+    <!-- FAQ + LINKOVI -->
+    <section id="faq" class="faq" aria-label="Najčešća pitanja">
+      <div class="faq-inner">
+        <details class="reveal">
+          <summary>Ko stoji iza ovog?</summary>
+          <div>
+            <strong>Zlatarna Žilić — Zlatna Kap</strong> iz Tuzle. Ovdje
+            prikazujemo naš izbor satova kao vizuelni katalog.
+          </div>
+        </details>
+        <details class="reveal">
+          <summary>Kako se poručuje?</summary>
+          <div>
+            Online naručivanje nije aktivno — sajt je <em>vizuelni pregled</em>.
+            Za kupovinu ili rezervaciju kontaktirajte nas putem linkova ispod.
+          </div>
+        </details>
+        <details class="reveal">
+          <summary>Da li ima reklamacije/servis?</summary>
+          <div>
+            Da. Reklamacije i servis rješavamo u radnji uz račun, u skladu sa
+            garancijama brendova i važećim propisima.
+          </div>
+        </details>
+        <details class="reveal">
+          <summary>Da li se naplaćuje dostava?</summary>
+          <div>Dostava širom BiH prema dogovoru.</div>
+        </details>
+        <details class="reveal">
+          <summary>Gdje se nalazi radnja?</summary>
+          <div>
+            Tržni Centar Sjenjak, Tuzla 75000.
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=Tržni+Centar+Sjenjak+Tuzla"
+              target="_blank"
+              rel="noopener"
+              >Otvori na karti</a
+            >
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="linkovi" class="socials" aria-label="Linkovi">
+      <h2 class="reveal">Pronađite nas</h2>
+      <div class="pillz reveal">
+        <a
+          class="primary"
+          href="https://www.instagram.com/zlatnakap.zilic/"
+          target="_blank"
+          rel="noopener"
+          ><i class="bi bi-instagram"></i> Instagram</a
+        >
+        <a href="https://olx.ba/shops/ZLATNA_KAP" target="_blank" rel="noopener"
+          ><i class="bi bi-shop"></i> OLX profil</a
+        >
+        <a href="tel:+38761733681"
+          ><i class="bi bi-telephone"></i> +387 61 733 681</a
+        >
+      </div>
+      <p class="note">
+        Online naručivanje nije aktivno. Ovaj sajt služi kao vizuelni katalog —
+        kontaktirajte nas za dostupnost i cijene.
+      </p>
+    </section>
+
+    <footer>
+      © <span id="year"></span> Zlatna Kap — vizuelni katalog satova
+    </footer>
+
+    <script src="main.js" defer></script>
+  </body>
+</html>

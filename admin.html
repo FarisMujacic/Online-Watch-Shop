@@ -1,0 +1,781 @@
+<?php
+ob_start(); // mora biti prva linija
+session_start();
+require __DIR__ . '/config.php';
+
+// u produkciji drži isključeno
+ini_set('display_errors', 0);
+error_reporting(E_ALL);
+
+/* --- ads.json fallback --- */
+if (!defined('ADS_FILE')) {
+  define('ADS_FILE', __DIR__ . '/data/ads.json');
+}
+if (!is_dir(dirname(ADS_FILE))) { @mkdir(dirname(ADS_FILE), 0775, true); }
+if (!file_exists(ADS_FILE)) { file_put_contents(ADS_FILE, '[]'); }
+
+/* --- pomoćne --- */
+function read_products() {
+  $raw = @file_get_contents(DATA_FILE);
+  return $raw ? (json_decode($raw, true) ?? []) : [];
+}
+function write_products($arr) {
+  $tmp = DATA_FILE . '.tmp';
+  file_put_contents($tmp, json_encode($arr, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE));
+  rename($tmp, DATA_FILE);
+}
+function read_ads() {
+  $raw = @file_get_contents(ADS_FILE);
+  $arr = $raw ? json_decode($raw, true) : [];
+  return is_array($arr) ? $arr : [];
+}
+function write_ads($arr) {
+  $tmp = ADS_FILE . '.tmp';
+  file_put_contents($tmp, json_encode(array_values($arr), JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+  rename($tmp, ADS_FILE);
+}
+function csrf_token() {
+  if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
+  return $_SESSION['csrf'];
+}
+function require_csrf() {
+  if (($_POST['csrf'] ?? '') !== ($_SESSION['csrf'] ?? null)) {
+    http_response_code(400); exit('CSRF greška');
+  }
+}
+function sanitize_text($s){ return trim(strip_tags($s)); }
+function is_valid_ext($ext){ return in_array(strtolower($ext), ['jpg','jpeg','png','webp']); }
+
+/* --- prijava --- */
+if (isset($_POST['action']) && $_POST['action']==='login') {
+  if (($_POST['user'] ?? '')===ADMIN_USER && password_verify($_POST['pass'] ?? '', ADMIN_PASS_HASH)) {
+    $_SESSION['auth']=true; header('Location: admin.php'); exit;
+  } else { $err='Pogrešni podaci'; }
+}
+if (isset($_GET['logout'])) { session_destroy(); header('Location: admin.php'); exit; }
+
+$auth = !empty($_SESSION['auth']);
+if (!$auth):
+?>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — Prijava</title>
+<style>
+:root{--ink:#101828;--muted:#667085;--line:#eaecf0;--bg:#f7f3ea;--white:#fff;--primary:#b38b2e;}
+*{box-sizing:border-box}
+body{font-family:system-ui,Segoe UI,Roboto;display:grid;place-items:center;min-height:100vh;background:var(--bg);margin:0}
+.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:22px 22px 18px;box-shadow:0 10px 30px rgba(0,0,0,.08);width:min(420px,92vw)}
+h1{margin:0 0 12px;font-size:1.25rem;color:var(--ink)}
+label{display:block;font-size:.95rem;color:var(--ink);margin:.2rem 0 .4rem}
+input,button{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);font-size:1rem}
+input{background:#fff}
+button{margin-top:10px;font-weight:700;cursor:pointer;background:linear-gradient(90deg,#e4c76a,#b38b2e);border:none;color:#111}
+.err{color:#b42318;margin:8px 0}
+.small{color:#667085;font-size:.9rem}
+</style>
+<div class="card">
+  <h1>Admin — prijava</h1>
+  <?php if(!empty($err)) echo "<div class='err'>".$err."</div>"; ?>
+  <form method="post">
+    <input type="hidden" name="action" value="login">
+    <label>Korisničko ime<br><input name="user" required></label>
+    <label>Lozinka<br><input type="password" name="pass" required></label>
+    <button type="submit">Prijava</button>
+    
+  </form>
+</div>
+<?php exit; endif; /* login view */ ?>
+
+<?php
+/* --- CRUD + reklame --- */
+$items = read_products();
+$ads   = read_ads();
+
+$nowId = max([0, ...array_map(fn($x)=>intval($x['id']??0), $items)]);
+$notice = $error = '';
+
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+  require_csrf();
+  $action = $_POST['action'] ?? '';
+
+  /* ====== DODAJ / UREDI ARTIKAL ====== */
+  if ($action==='create' || $action==='update') {
+    $id = $action==='create' ? ($nowId+1) : intval($_POST['id'] ?? 0);
+
+    $title   = sanitize_text($_POST['title'] ?? '');
+    $brandSel= sanitize_text($_POST['brand'] ?? '');
+    $brandOther = sanitize_text($_POST['brand_other'] ?? '');
+    $brand = ($brandSel==='drugo') ? $brandOther : $brandSel;
+
+    $type    = sanitize_text($_POST['type'] ?? 'watch'); // 'watch' ili 'home'
+    $gender  = sanitize_text($_POST['gender']?? '');
+    $price   = floatval($_POST['price'] ?? 0);
+    $movement= sanitize_text($_POST['movement'] ?? '');
+    $strap   = sanitize_text($_POST['strap'] ?? '');
+    $wat     = intval($_POST['wat'] ?? 0);
+    $desc    = sanitize_text($_POST['desc'] ?? '');
+    $featured= isset($_POST['featured']) ? true : false;
+
+    // postojeće slike iz hidden polja (JSON)
+    $existing_images = json_decode($_POST['existing_images'] ?? '[]', true);
+    if (!is_array($existing_images)) $existing_images = [];
+    $images = $existing_images;
+
+    // upload novih slika (više komada)
+    if (!empty($_FILES['images']) && is_array($_FILES['images']['name'])) {
+      $count = count($_FILES['images']['name']);
+      for ($i=0;$i<$count;$i++){
+        $errf = $_FILES['images']['error'][$i];
+        $size = $_FILES['images']['size'][$i];
+        $name = $_FILES['images']['name'][$i];
+        $tmp  = $_FILES['images']['tmp_name'][$i];
+        if ($errf===UPLOAD_ERR_NO_FILE) continue;
+        if ($errf===UPLOAD_ERR_OK && $size<=3*1024*1024){
+          $ext = pathinfo($name, PATHINFO_EXTENSION);
+          if (is_valid_ext($ext)) {
+            $new = 'w_'.bin2hex(random_bytes(6)).'.'.strtolower($ext);
+            if (move_uploaded_file($tmp, UPLOAD_DIR.$new)) {
+              $images[] = rtrim(BASE_UPLOAD_URL, '/').'/'.$new;
+            }
+          }
+        }
+      }
+    }
+
+    // osnovna provjera forme
+    $missing = [];
+    if ($title==='') $missing[]='Naziv';
+    if ($brand==='') $missing[]='Brend';
+    if ($price<=0)   $missing[]='Cijena';
+    if ($type !== 'home' && $gender==='') $missing[]='Spol';
+    if ($action==='create' && count($images)===0) $missing[]='Slike';
+
+    if ($missing){
+      $error = 'Nedostaju obavezna polja: '.implode(', ', $missing);
+    } else {
+      $primary = $images[0] ?? '';
+      $record = [
+        'id'=>$id,
+        'type'=>$type,
+        'title'=>$title,
+        'brand'=>$brand,
+        'gender'=>$gender,
+        'priceBAM'=>$price,
+        'movement'=>$movement,
+        'strap'=>$strap,
+        'waterResistanceATM'=>$wat,
+        'img'=>$primary,
+        'images'=>$images,
+        'featured'=>$featured,
+        'desc'=>$desc
+      ];
+
+      if ($action==='create') {
+        $items[]=$record;
+        $notice='Artikal dodan.';
+      } else {
+        foreach ($items as &$it){ if(intval($it['id'])===$id){ $it=$record; break; } } unset($it);
+        $notice='Artikal ažuriran.';
+      }
+
+      write_products($items);
+      header('Location: admin.php?saved=1'); exit;
+    }
+  }
+
+  /* ====== OBRIŠI ARTIKAL ====== */
+  if ($action==='delete') {
+    $id = intval($_POST['id'] ?? 0);
+    $items = array_values(array_filter($items, fn($x)=>intval($x['id'])!==$id));
+    write_products($items);
+    header('Location: admin.php?deleted=1'); exit;
+  }
+
+  /* ====== DODAJ REKLAMNU SLIKU ====== */
+  if ($action === 'ad_upload') {
+    if (!empty($_FILES['ad_image']) && $_FILES['ad_image']['error'] === UPLOAD_ERR_OK) {
+      $name = $_FILES['ad_image']['name'];
+      $tmp  = $_FILES['ad_image']['tmp_name'];
+      $size = $_FILES['ad_image']['size'];
+      $ext  = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+      if ($size > 3*1024*1024) { $error = 'Slika je veća od 3MB.'; }
+      elseif (!is_valid_ext($ext)) { $error = 'Dozvoljeni formati: jpg, jpeg, png, webp.'; }
+      else {
+        $new = 'ad_'.bin2hex(random_bytes(6)).'.'.$ext;
+        if (move_uploaded_file($tmp, UPLOAD_DIR.$new)) {
+          $url = rtrim(BASE_UPLOAD_URL, '/').'/'.$new;
+          $ads[] = ['src' => $url, 'href' => '', 'alt' => ''];
+          write_ads($ads);
+          header('Location: admin.php?ad_saved=1'); exit;
+        } else {
+          $error = 'Greška pri uploadu fajla.';
+        }
+      }
+    } else {
+      $error = 'Nije odabrana slika ili je došlo do greške.';
+    }
+  }
+
+  /* ====== OBRIŠI REKLAMU ====== */
+  if ($action === 'ad_delete') {
+    $src = trim($_POST['src'] ?? '');
+    if ($src !== '') {
+      $ads = array_values(array_filter($ads, fn($x) => ($x['src'] ?? '') !== $src));
+      write_ads($ads);
+
+      $base = rtrim(BASE_UPLOAD_URL, '/').'/';
+      if (strpos($src, $base) === 0) {
+        $local = UPLOAD_DIR . substr($src, strlen($base));
+        if (is_file($local)) { @unlink($local); }
+      }
+      header('Location: admin.php?ad_deleted=1'); exit;
+    } else {
+      $error = 'Nedostaje parametar slike.';
+    }
+  }
+}
+?>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — Zlatna Kap</title>
+<style>
+:root{
+  --ink:#101828; --muted:#667085; --line:#eaecf0; --bg:#f7f3ea; --panel:#ffffff;
+  --gold:#b38b2e; --gold2:#e4c76a; --ok:#027a48; --err:#b42318; --soft:#f6f7f9;
+}
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,Segoe UI,Roboto;margin:0;background:var(--bg);color:var(--ink)}
+.top{position:sticky;top:0;z-index:50;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:800}
+.container{max-width:1200px;margin:22px auto;padding:0 14px}
+
+.switcher{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.switcher .tabbtn{appearance:none;border:none;padding:12px 16px;border-radius:999px;background:#fff;border:1px solid var(--line);cursor:pointer;font-weight:700}
+.switcher .tabbtn.active{background:linear-gradient(90deg,var(--gold2),var(--gold));color:#111;border:none;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+
+.grid{display:grid;grid-template-columns:420px 1fr;gap:16px}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+@media(max-width:640px){
+  .container{padding:0 10px}
+  .switcher{gap:8px}
+  .switcher .tabbtn{padding:10px 12px}
+  .grid{gap:12px}
+  .card{padding:14px}
+}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.06)}
+h3{margin:0 0 10px}
+label{display:block;margin:.6rem 0 .25rem;font-weight:700}
+.small{color:var(--muted);font-weight:500}
+
+input[type="text"], input[type="number"], select, textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff}
+textarea{min-height:90px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.row{grid-template-columns:1fr}}
+
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{padding:12px 14px;border-radius:12px;border:1px solid var(--line);cursor:pointer;background:#fff}
+.btn.primary{background:linear-gradient(90deg,var(--gold2),var(--gold));border:none;color:#111;font-weight:800}
+.btn.danger{border:1px solid #ffe4e0;background:#fff3f2;color:var(--err)}
+.notice{color:var(--ok);margin:8px 0}
+.error{color:var(--err);margin:8px 0}
+
+.table-wrap{width:100%;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;min-width:720px;background:#fff}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:.95rem;vertical-align:middle}
+th{font-size:.85rem;text-transform:uppercase;color:var(--muted);letter-spacing:.06em}
+.thumb{width:52px;height:52px;border-radius:10px;object-fit:cover;background:#f2f2f2}
+.tools{display:flex;gap:6px}
+
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;border:1px solid var(--line);font-size:.75rem;background:#fff}
+.badge.pop{border-color:#ffe9a6;background:#fff8db}
+hr.sep{border:none;border-top:1px solid var(--line);margin:12px 0}
+
+.hidden{display:none !important}
+
+/* thumbs editor za artikle */
+.xwrap{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.thumbbox{position:relative}
+.thumbbox img{width:72px;height:72px;border-radius:10px;object-fit:cover;border:1px solid var(--line);display:block}
+.thumbbox button{position:absolute;top:-8px;right:-8px;border:none;border-radius:999px;width:24px;height:24px;cursor:pointer;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.thumbbox button:hover{filter:brightness(0.98)}
+
+/* ad upload preview */
+.preview{
+  position:relative;display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px;border:1px dashed var(--line);
+  border-radius:12px;background:var(--soft)
+}
+.preview img{width:200px;height:100px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#fff}
+.preview .meta{font-size:.9rem;color:var(--muted)}
+.preview .clear{
+  position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:999px;border:1px solid var(--line);
+  background:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.12)
+}
+.preview .clear:hover{filter:brightness(.98)}
+
+.searchbar{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.searchbar input[type="search"]{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff}
+.kbd{font-family:ui-monospace, SFMono-Regular, Menlo, monospace;background:#f6f7f9;border:1px solid var(--line);padding:2px 6px;border-radius:6px}
+
+/* pregled reklama */
+.adgrid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:12px
+}
+@media(max-width:1000px){.adgrid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){.adgrid{grid-template-columns:repeat(2,1fr)}}
+.adcard{
+  position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  display:flex;flex-direction:column;gap:8px;padding:8px
+}
+.adcard img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.adcard .ad-actions{display:flex;justify-content:flex-end}
+.adcard .btn{padding:8px 10px;border-radius:10px}
+</style>
+
+<div class="top">
+  <div class="brand">Admin panel — Zlatna Kap</div>
+  <div><a class="kbd" href="?logout=1">Odjava</a></div>
+</div>
+
+<div class="container">
+  <?php if(isset($_GET['saved']))      echo '<div class="notice">Sačuvano.</div>'; ?>
+  <?php if(isset($_GET['deleted']))    echo '<div class="notice">Obrisano.</div>'; ?>
+  <?php if(isset($_GET['ad_saved']))   echo '<div class="notice">Reklamna slika dodana.</div>'; ?>
+  <?php if(isset($_GET['ad_deleted'])) echo '<div class="notice">Reklamna slika obrisana.</div>'; ?>
+  <?php if($notice) echo '<div class="notice">'.$notice.'</div>'; ?>
+  <?php if($error)  echo '<div class="error">'.$error.'</div>'; ?>
+
+  <!-- preklop između formi -->
+  <div class="switcher">
+    <button class="tabbtn" id="tab-ads">🖼 Dodaj reklamnu sliku</button>
+    <button class="tabbtn" id="tab-watch">⌚ Dodaj RUČNI sat</button>
+    <button class="tabbtn" id="tab-home">🏠 Dodaj KUĆNI sat</button>
+  </div>
+
+  <!-- reklame -->
+  <div class="card hidden" id="panel-ads">
+    <h3>Reklamne slike </h3>
+
+    <form method="post" enctype="multipart/form-data" class="actions" id="adForm" style="align-items:center; gap:10px">
+      <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+      <input type="hidden" name="action" value="ad_upload">
+      <label class="btn" style="margin:0">
+        📤 Odaberi sliku
+        <input type="file" id="ad_image" name="ad_image" accept=".jpg,.jpeg,.png,.webp" required style="display:none">
+      </label>
+      <button type="submit" class="btn primary">➕ Dodaj reklamnu sliku</button>
+     
+    </form>
+
+    <!-- pregled izabrane slike -->
+    <div id="adPreview" class="preview hidden" aria-live="polite">
+      <button type="button" class="clear" id="adClear" title="Ukloni odabranu sliku">✕</button>
+      <img id="adPreviewImg" src="" alt="Pregled reklamne slike">
+      <div class="meta" id="adPreviewMeta">Nema podataka</div>
+    </div>
+
+    <hr class="sep">
+
+    <?php if (!empty($ads)): ?>
+      <!-- grid pregleda + brisanje -->
+      <div class="adgrid">
+        <?php foreach ($ads as $ad): $src = $ad['src'] ?? ''; if(!$src) continue; ?>
+          <div class="adcard">
+            <img src="<?php echo htmlspecialchars($src); ?>" alt="Reklamna slika">
+            <div class="ad-actions">
+              <form method="post" onsubmit="return confirm('Obrisati ovu reklamnu sliku?')" style="display:inline">
+                <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+                <input type="hidden" name="action" value="ad_delete">
+                <input type="hidden" name="src" value="<?php echo htmlspecialchars($src); ?>">
+                <button class="btn danger" type="submit">Obriši</button>
+              </form>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php else: ?>
+      <div class="small" style="color:#667085">Još nema reklamnih slika.</div>
+    <?php endif; ?>
+  </div>
+
+  <!-- forma + lista -->
+  <div class="grid">
+    <!-- forma (ručni/kućni) -->
+    <div class="card" id="panel-form">
+      <h3 id="formTitle">Dodaj RUČNI sat</h3>
+      <form method="post" enctype="multipart/form-data" id="itemForm">
+        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+        <input type="hidden" name="action" value="create" id="form-action">
+        <input type="hidden" name="id" id="form-id">
+        <input type="hidden" name="existing_images" id="form-existing-images" value="[]">
+        <input type="hidden" name="type" id="form-type" value="watch"><!-- watch | home -->
+
+        <label>Naziv / model <span class="small">(obavezno)</span>
+          <input type="text" name="title" id="form-title" required>
+        </label>
+
+        <div class="row">
+          <div>
+            <label>Brend <span class="small">(obavezno)</span>
+              <select name="brand" id="form-brand" required>
+                <option value="">— odaberi —</option>
+                <option>Fossil</option>
+                <option>Daniel Klein</option>
+                <option>Seiko</option>
+                <option>Lorus</option>
+                <option>Casio</option>
+                <option value="drugo">Drugo…</option>
+              </select>
+            </label>
+          </div>
+          <div id="brand-other-wrap" style="display:none">
+            <label>Druga marka
+              <input type="text" name="brand_other" id="form-brand-other" placeholder="Upiši marku">
+            </label>
+          </div>
+        </div>
+
+        <!-- samo za ručne satove -->
+        <div class="row grp-watch-only">
+          <div>
+            <label>Spol <span class="small">(obavezno)</span>
+              <select name="gender" id="form-gender" required>
+                <option>Muški</option><option>Ženski</option><option selected>Unisex</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- cijena (uvijek) -->
+        <div>
+          <label>Cijena (KM) <span class="small">(obavezno)</span>
+            <input name="price" id="form-price" type="number" step="0.01" min="0" required>
+          </label>
+        </div>
+
+        <!-- detalji za ručne -->
+        <div class="row grp-watch-only">
+          <div>
+            <label>Mehanizam
+              <input name="movement" id="form-movement" type="text" placeholder="npr. Automatic">
+            </label>
+          </div>
+          <div>
+            <label>Narukvica
+              <input name="strap" id="form-strap" type="text" placeholder="Metal / Silikon / Koža">
+            </label>
+          </div>
+        </div>
+
+        <!-- još polja za ručne -->
+        <div class="row grp-watch-only">
+          <div>
+            <label>Vodootpornost (ATM)
+              <input name="wat" id="form-wat" type="number" min="0" step="1">
+            </label>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px">
+            <label style="width:100%;">Najpopularniji
+              <div><input type="checkbox" name="featured" id="form-featured"> <span class="small">Prikaži u sekciji “Najpopularniji”</span></div>
+            </label>
+          </div>
+        </div>
+
+        <label>Opis
+          <textarea name="desc" id="form-desc" rows="3" placeholder="Kratak opis…"></textarea>
+        </label>
+
+        <label>Slike<span class="small">(obavezno)</span>
+          <input type="file" id="form-images" name="images[]" accept=".jpg,.jpeg,.png,.webp" multiple required>
+        </label>
+        <div class="xwrap" id="thumbs"></div>
+
+        <div class="actions">
+          <button type="submit" class="btn primary">Sačuvaj</button>
+          <button type="button" class="btn" id="btnReset">Reset</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- lista + pretraga -->
+    <div class="card" id="panel-list">
+      <div class="searchbar">
+        <input type="search" id="query" placeholder="Pretraži po nazivu, brendu… (uživo)">
+        <span class="badge" id="countBadge"><?php echo count($items); ?> stavki</span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="tbl">
+          <thead>
+            <tr>
+              <th>ID</th><th>Slika</th><th>Naziv</th><th>Brend</th><th>Tip</th><th>Spol</th><th>Cijena</th><th>Tag</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+          <?php foreach($items as $it):
+            $img = !empty($it['img']) ? $it['img'] : '';
+            $feat = !empty($it['featured']);
+            $typ = ($it['type'] ?? 'watch');
+          ?>
+            <tr>
+              <td><?php echo intval($it['id']); ?></td>
+              <td><?php if($img): ?><img class="thumb" src="<?php echo htmlspecialchars($img); ?>" alt=""><?php endif; ?></td>
+              <td><?php echo htmlspecialchars($it['title'] ?? ''); ?></td>
+              <td><?php echo htmlspecialchars($it['brand'] ?? ''); ?></td>
+              <td><?php echo $typ==='home' ? 'Kućni' : 'Ručni'; ?></td>
+              <td><?php echo htmlspecialchars($it['gender'] ?? ''); ?></td>
+              <td><?php echo number_format(floatval($it['priceBAM'] ?? 0), 2, ',', '.'); ?> KM</td>
+              <td><?php if($feat) echo '<span class="badge pop">popularno</span>'; ?></td>
+              <td class="tools">
+                <button class="btn" onclick='editItem(<?php echo json_encode($it, JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP); ?>)'>Uredi</button>
+                <form method="post" onsubmit='return confirm("Obrisati artikal?")' style="display:inline">
+                  <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="id" value="<?php echo intval($it['id']); ?>">
+                  <button class="btn danger" type="submit">Obriši</button>
+                </form>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* kratki helperi */
+function $(s,ctx=document){return ctx.querySelector(s)}
+function $all(s,ctx=document){return Array.from(ctx.querySelectorAll(s))}
+
+/* tabs: ads / watch / home */
+const tabAds   = $('#tab-ads');
+const tabWatch = $('#tab-watch');
+const tabHome  = $('#tab-home');
+
+const panelAds  = $('#panel-ads');
+const formPanel = $('#panel-form');
+
+function setActiveTab(which){
+  [tabAds,tabWatch,tabHome].forEach(b=>b.classList.remove('active'));
+  if (which==='ads') {
+    tabAds.classList.add('active');
+    panelAds.classList.remove('hidden');
+    formPanel.classList.add('hidden');
+  } else {
+    panelAds.classList.add('hidden');
+    formPanel.classList.remove('hidden');
+    if (which==='watch') {
+      tabWatch.classList.add('active');
+      switchToType('watch');
+    } else {
+      tabHome.classList.add('active');
+      switchToType('home');
+    }
+  }
+}
+tabAds.addEventListener('click', ()=>setActiveTab('ads'));
+tabWatch.addEventListener('click', ()=>setActiveTab('watch'));
+tabHome.addEventListener('click', ()=>setActiveTab('home'));
+
+/* pregled reklame + čišćenje */
+const adInput = $('#ad_image');
+const adPreview = $('#adPreview');
+const adPreviewImg = $('#adPreviewImg');
+const adPreviewMeta = $('#adPreviewMeta');
+const adClear = $('#adClear');
+
+function hideAdPreview(){
+  adPreview.classList.add('hidden');
+  adPreviewImg.src = '';
+  adPreviewMeta.textContent = 'Nema podataka';
+}
+if (adInput) {
+  adInput.addEventListener('change', (e)=>{
+    const f = e.target.files && e.target.files[0];
+    if (!f) { hideAdPreview(); return; }
+    const url = URL.createObjectURL(f);
+    adPreviewImg.src = url;
+    adPreviewMeta.textContent = `${f.name} • ${(f.size/1024/1024).toFixed(2)} MB`;
+    adPreview.classList.remove('hidden');
+  });
+}
+if (adClear) {
+  adClear.addEventListener('click', ()=>{
+    adInput.value = '';
+    hideAdPreview();
+  });
+}
+
+/* stanje za thumbnails (artikli) */
+let existingImgs = [];
+let newFiles = [];
+
+/* iscrtavanje thumbs + sync hidden polja */
+function renderThumbs(){
+  const wrap = $('#thumbs');
+  const parts = [];
+
+  existingImgs.forEach((u,idx)=>{
+    parts.push(`
+      <div class="thumbbox" data-type="existing" data-idx="${idx}">
+        <img src="${u}" alt="">
+        <button type="button" title="Ukloni sliku">✕</button>
+      </div>
+    `);
+  });
+
+  newFiles.forEach((f,idx)=>{
+    const url = URL.createObjectURL(f);
+    parts.push(`
+      <div class="thumbbox" data-type="new" data-idx="${idx}">
+        <img src="${url}" alt="">
+        <button type="button" title="Ukloni sliku">✕</button>
+      </div>
+    `);
+  });
+
+  wrap.innerHTML = parts.join('');
+  $('#form-existing-images').value = JSON.stringify(existingImgs);
+
+  const anyImages = (existingImgs.length + newFiles.length) > 0;
+  const fileInput = $('#form-images');
+  if (!anyImages && $('#form-action').value === 'create') fileInput.required = true;
+  else fileInput.required = false;
+
+  wrap.onclick = (e)=>{
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const box = btn.closest('.thumbbox');
+    const type = box.dataset.type;
+    const idx  = parseInt(box.dataset.idx,10);
+    if(type==='existing'){
+      existingImgs.splice(idx,1);
+    }else{
+      newFiles.splice(idx,1);
+      const dt = new DataTransfer();
+      newFiles.forEach(f=>dt.items.add(f));
+      fileInput.files = dt.files;
+    }
+    renderThumbs();
+  };
+}
+
+/* reset na “dodaj” */
+function resetForm(){
+  $('#form-action').value='create';
+  $('#form-id').value='';
+  $('#form-title').value='';
+  $('#form-brand').value='';
+  $('#form-brand-other').value='';
+  $('#brand-other-wrap').style.display='none';
+  $('#form-gender').value='Unisex';
+  $('#form-price').value='';
+  $('#form-movement').value='';
+  $('#form-strap').value='';
+  $('#form-wat').value='';
+  $('#form-desc').value='';
+  $('#form-featured').checked=false;
+
+  existingImgs = [];
+  newFiles = [];
+  $('#form-images').value='';
+  $('#form-images').required = true;
+  renderThumbs();
+
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* punjenje forme za “uredi” */
+function editItem(it){
+  setActiveTab(it.type==='home' ? 'home' : 'watch');
+
+  $('#form-action').value='update';
+  $('#form-id').value=it.id||'';
+  $('#form-title').value=it.title||'';
+
+  const brand = it.brand||'';
+  const known = ['Fossil','Daniel Klein','Seiko','Lorus','Casio'];
+  if (known.includes(brand)) { $('#form-brand').value=brand; $('#brand-other-wrap').style.display='none'; $('#form-brand-other').value=''; }
+  else { $('#form-brand').value='drugo'; $('#brand-other-wrap').style.display='block'; $('#form-brand-other').value=brand; }
+
+  $('#form-gender').value=it.gender||'Unisex';
+  $('#form-price').value=it.priceBAM||'';
+  $('#form-movement').value=it.movement||'';
+  $('#form-strap').value=it.strap||'';
+  $('#form-wat').value=it.waterResistanceATM||'';
+  $('#form-desc').value=it.desc||'';
+  $('#form-featured').checked=!!it.featured;
+
+  const t = (it.type === 'home') ? 'home' : 'watch';
+  $('#form-type').value = t;
+
+  existingImgs = Array.isArray(it.images) ? [...it.images] : (it.img ? [it.img] : []);
+  newFiles = [];
+  $('#form-images').value='';
+  $('#form-images').required = false;
+  renderThumbs();
+
+  switchToType(t);
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* “Drugo” brend */
+$('#form-brand').addEventListener('change', e=>{
+  const isOther = e.target.value==='drugo';
+  $('#brand-other-wrap').style.display = isOther ? 'block' : 'none';
+  if(!isOther) $('#form-brand-other').value='';
+});
+
+/* dodavanje novih slika */
+$('#form-images').addEventListener('change', e=>{
+  const files=[...e.target.files];
+  if(!files.length){ newFiles=[]; renderThumbs(); return; }
+  newFiles = newFiles.concat(files);
+  const dt = new DataTransfer();
+  newFiles.forEach(f=>dt.items.add(f));
+  e.target.files = dt.files;
+  renderThumbs();
+});
+
+/* live pretraga tabele */
+const q = $('#query');
+if (q) {
+  q.addEventListener('input', ()=>{
+    const val = q.value.trim().toLowerCase();
+    let shown=0;
+    $all('#tbl tbody tr').forEach(tr=>{
+      const txt = tr.innerText.toLowerCase();
+      const ok = txt.includes(val);
+      tr.style.display = ok ? '' : 'none';
+      if(ok) shown++;
+    });
+    const badge = $('#countBadge');
+    if (badge) badge.textContent = shown+' stavki';
+  });
+}
+
+/* switch ručni/kućni (prikaži/sakrij polja + naslov) */
+function switchToType(type){
+  const isHome = (type === 'home');
+  $('#form-type').value = type;
+  $all('.grp-watch-only').forEach(el=>{ el.style.display = isHome ? 'none' : ''; });
+  $('#form-gender').required = !isHome;
+  if (isHome) { $('#form-featured').checked = false; }
+  $('#formTitle').textContent = ( $('#form-action').value==='update'
+    ? (isHome ? 'Uredi KUĆNI sat' : 'Uredi RUČNI sat')
+    : (isHome ? 'Dodaj KUĆNI sat' : 'Dodaj RUČNI sat') );
+}
+
+/* reset dugme */
+$('#btnReset').addEventListener('click', ()=>{
+  resetForm();
+  // ostani na aktivnom tabu
+  switchToType( document.getElementById('tab-home').classList.contains('active') ? 'home' : 'watch' );
+});
+
+/* inicijalno stanje */
+resetForm();
+switchToType('watch');
+setActiveTab('watch');
+</script>
